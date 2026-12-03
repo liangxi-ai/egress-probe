@@ -1,0 +1,31 @@
+name: Multi-OS Hardware Probe
+on:
+  workflow_dispatch:
+
+jobs:
+  macos-arm:
+    runs-on: macos-15
+    steps:
+      - name: Probe macOS Apple Silicon
+        run: |
+          uname -a
+          sw_vers
+          sysctl -n machdep.cpu.brand_string
+          echo "CPUs: $(sysctl -n hw.ncpu)"
+          echo "MemGB: $(($(sysctl -n hw.memsize) / 1073741824))"
+          df -h /
+          curl -sS --max-time 8 https://1.1.1.1/cdn-cgi/trace | grep -E "^(loc|ip)=" || true
+
+  windows-x64:
+    runs-on: windows-latest
+    steps:
+      - name: Probe Windows Runner
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          $cs = Get-CimInstance Win32_ComputerSystem
+          $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+          Write-Output "OS: $($os.Caption) $($os.Version)"
+          Write-Output "CPU: $($cpu.Name) ($($cs.NumberOfLogicalProcessors) threads)"
+          Write-Output ("MemGB: " + [math]::Round($cs.TotalPhysicalMemory / 1GB, 1))
+          (Invoke-WebRequest -UseBasicParsing -TimeoutSec 8 https://1.1.1.1/cdn-cgi/trace).Content -split "`n" | Select-String "^(loc|ip)="
